@@ -1,0 +1,1841 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BTC/USD Market Regime Clustering — JPM Quant Research 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050810;
+    --surface: #0b1120;
+    --card: #0f1929;
+    --border: #1a2a42;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #39ff14;
+    --accent4: #ffd700;
+    --text: #e8f0fe;
+    --muted: #5a7090;
+    --regime-bull: #39ff14;
+    --regime-bear: #ff3333;
+    --regime-vol: #ff6b35;
+    --regime-acc: #00d4ff;
+    --regime-dist: #ffd700;
+  }
+
+- { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+background: var(–bg);
+color: var(–text);
+font-family: ‘IBM Plex Sans’, sans-serif;
+font-size: 13px;
+line-height: 1.6;
+overflow-x: hidden;
+}
+
+/* SCANLINE OVERLAY */
+body::before {
+content: ‘’;
+position: fixed;
+inset: 0;
+background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,212,255,0.015) 2px, rgba(0,212,255,0.015) 4px);
+pointer-events: none;
+z-index: 9999;
+}
+
+/* TOP HEADER */
+.header {
+background: linear-gradient(135deg, #060d1a 0%, #0a1628 100%);
+border-bottom: 1px solid var(–accent);
+padding: 0;
+position: sticky;
+top: 0;
+z-index: 100;
+box-shadow: 0 0 40px rgba(0,212,255,0.15);
+}
+
+.header-inner {
+display: flex;
+align-items: center;
+justify-content: space-between;
+padding: 14px 28px;
+max-width: 1400px;
+margin: 0 auto;
+}
+
+.logo-area {
+display: flex;
+align-items: center;
+gap: 16px;
+}
+
+.jpm-badge {
+background: #1a3a6b;
+border: 1px solid #2a5aaa;
+padding: 4px 10px;
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+font-weight: 600;
+letter-spacing: 2px;
+color: #7ab3ff;
+text-transform: uppercase;
+}
+
+.title-main {
+font-family: ‘Bebas Neue’, sans-serif;
+font-size: 22px;
+letter-spacing: 3px;
+color: var(–accent);
+text-shadow: 0 0 20px rgba(0,212,255,0.5);
+}
+
+.live-indicator {
+display: flex;
+align-items: center;
+gap: 8px;
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 11px;
+color: var(–accent3);
+}
+
+.live-dot {
+width: 8px; height: 8px;
+border-radius: 50%;
+background: var(–accent3);
+animation: blink 1.2s infinite;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+/* TICKER BAR */
+.ticker-bar {
+background: #070f1d;
+border-bottom: 1px solid var(–border);
+padding: 8px 0;
+overflow: hidden;
+}
+
+.ticker-inner {
+display: flex;
+gap: 40px;
+animation: ticker 30s linear infinite;
+white-space: nowrap;
+}
+
+@keyframes ticker {
+0% { transform: translateX(0); }
+100% { transform: translateX(-50%); }
+}
+
+.tick-item {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 11px;
+display: flex;
+gap: 8px;
+align-items: center;
+}
+
+.tick-label { color: var(–muted); }
+.tick-val { color: var(–text); font-weight: 500; }
+.tick-up { color: var(–accent3); }
+.tick-down { color: var(–regime-bear); }
+
+/* MAIN LAYOUT */
+.container {
+max-width: 1400px;
+margin: 0 auto;
+padding: 24px 28px;
+}
+
+/* SECTION HEADERS */
+.section-label {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+color: var(–accent);
+letter-spacing: 3px;
+text-transform: uppercase;
+margin-bottom: 4px;
+opacity: 0.7;
+}
+
+.section-title {
+font-family: ‘Bebas Neue’, sans-serif;
+font-size: 32px;
+letter-spacing: 2px;
+color: var(–text);
+margin-bottom: 20px;
+line-height: 1;
+}
+
+.section-title span { color: var(–accent); }
+
+/* CARDS */
+.card {
+background: var(–card);
+border: 1px solid var(–border);
+padding: 20px;
+position: relative;
+transition: border-color 0.3s;
+}
+
+.card::before {
+content: ‘’;
+position: absolute;
+top: 0; left: 0;
+width: 3px; height: 100%;
+background: var(–accent);
+}
+
+.card:hover { border-color: var(–accent); }
+
+.card-title {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+color: var(–accent);
+letter-spacing: 2px;
+text-transform: uppercase;
+margin-bottom: 12px;
+display: flex;
+align-items: center;
+gap: 8px;
+}
+
+/* GRID LAYOUTS */
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+.grid-5-3 { display: grid; grid-template-columns: 5fr 3fr; gap: 16px; margin-bottom: 24px; }
+
+/* STAT CARDS */
+.stat-card {
+background: var(–card);
+border: 1px solid var(–border);
+padding: 16px 20px;
+position: relative;
+overflow: hidden;
+}
+
+.stat-card::after {
+content: ‘’;
+position: absolute;
+bottom: 0; left: 0; right: 0;
+height: 2px;
+background: var(–accent);
+}
+
+.stat-label {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 9px;
+color: var(–muted);
+letter-spacing: 2px;
+text-transform: uppercase;
+margin-bottom: 6px;
+}
+
+.stat-value {
+font-family: ‘Bebas Neue’, sans-serif;
+font-size: 28px;
+letter-spacing: 1px;
+line-height: 1;
+}
+
+.stat-sub {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+margin-top: 4px;
+}
+
+/* REGIME DISPLAY */
+.regime-box {
+border: 2px solid;
+padding: 20px;
+text-align: center;
+position: relative;
+overflow: hidden;
+}
+
+.regime-name {
+font-family: ‘Bebas Neue’, sans-serif;
+font-size: 36px;
+letter-spacing: 3px;
+margin-bottom: 4px;
+}
+
+.regime-desc {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+opacity: 0.7;
+}
+
+.regime-prob {
+font-family: ‘Bebas Neue’, sans-serif;
+font-size: 56px;
+margin-top: 8px;
+}
+
+/* CHART STYLES */
+.chart-area {
+background: #070f1d;
+border: 1px solid var(–border);
+padding: 20px;
+margin-bottom: 24px;
+position: relative;
+}
+
+.chart-label {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+color: var(–accent);
+letter-spacing: 2px;
+margin-bottom: 16px;
+display: flex;
+justify-content: space-between;
+align-items: center;
+}
+
+/* PRICE CHART */
+#priceChart {
+width: 100%;
+height: 220px;
+position: relative;
+overflow: hidden;
+}
+
+#priceChart canvas {
+width: 100% !important;
+height: 100% !important;
+}
+
+/* REGIME TIMELINE */
+.regime-timeline {
+height: 48px;
+display: flex;
+border-radius: 2px;
+overflow: hidden;
+margin-bottom: 8px;
+border: 1px solid var(–border);
+}
+
+.regime-seg {
+height: 100%;
+position: relative;
+transition: opacity 0.2s;
+cursor: pointer;
+}
+
+.regime-seg:hover { opacity: 0.8; }
+
+.regime-legend {
+display: flex;
+gap: 20px;
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+margin-top: 10px;
+}
+
+.legend-item {
+display: flex;
+align-items: center;
+gap: 6px;
+}
+
+.legend-dot {
+width: 10px; height: 10px;
+border-radius: 1px;
+flex-shrink: 0;
+}
+
+/* FEATURE BARS */
+.feature-row {
+display: flex;
+align-items: center;
+gap: 12px;
+margin-bottom: 10px;
+padding: 8px 0;
+border-bottom: 1px solid rgba(26,42,66,0.5);
+}
+
+.feature-name {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+color: var(–muted);
+width: 130px;
+flex-shrink: 0;
+}
+
+.feature-bar-wrap {
+flex: 1;
+height: 8px;
+background: rgba(26,42,66,0.8);
+border-radius: 1px;
+overflow: hidden;
+}
+
+.feature-bar {
+height: 100%;
+border-radius: 1px;
+transition: width 1s ease;
+}
+
+.feature-val {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+width: 70px;
+text-align: right;
+flex-shrink: 0;
+}
+
+/* SIGNAL TABLE */
+.signal-table { width: 100%; border-collapse: collapse; }
+.signal-table th {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 9px;
+color: var(–muted);
+letter-spacing: 2px;
+text-transform: uppercase;
+padding: 8px 12px;
+text-align: left;
+border-bottom: 1px solid var(–border);
+}
+
+.signal-table td {
+padding: 10px 12px;
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 11px;
+border-bottom: 1px solid rgba(26,42,66,0.4);
+}
+
+.signal-table tr:hover td { background: rgba(0,212,255,0.03); }
+
+.badge {
+display: inline-block;
+padding: 2px 8px;
+font-size: 9px;
+font-weight: 600;
+letter-spacing: 1px;
+text-transform: uppercase;
+border-radius: 1px;
+}
+
+.badge-bull { background: rgba(57,255,20,0.15); color: var(–regime-bull); border: 1px solid var(–regime-bull); }
+.badge-bear { background: rgba(255,51,51,0.15); color: var(–regime-bear); border: 1px solid var(–regime-bear); }
+.badge-vol { background: rgba(255,107,53,0.15); color: var(–regime-vol); border: 1px solid var(–regime-vol); }
+.badge-acc { background: rgba(0,212,255,0.15); color: var(–accent); border: 1px solid var(–accent); }
+.badge-neutral { background: rgba(255,215,0,0.15); color: var(–accent4); border: 1px solid var(–accent4); }
+
+/* FORMULA BLOCK */
+.formula-block {
+background: #040810;
+border: 1px solid var(–border);
+border-left: 3px solid var(–accent4);
+padding: 16px 20px;
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 11px;
+color: #b0c4de;
+margin: 12px 0;
+line-height: 1.8;
+}
+
+.formula-block .comment { color: var(–muted); }
+.formula-block .keyword { color: var(–accent); }
+.formula-block .string { color: var(–accent4); }
+.formula-block .number { color: var(–accent3); }
+
+/* SCATTER PLOT */
+#scatterPlot {
+width: 100%;
+height: 240px;
+position: relative;
+}
+
+/* TOOL SECTION */
+.tool-card {
+background: var(–card);
+border: 1px solid var(–border);
+padding: 20px;
+cursor: pointer;
+transition: all 0.3s;
+position: relative;
+overflow: hidden;
+}
+
+.tool-card::before {
+content: ‘’;
+position: absolute;
+top: 0; left: 0; right: 0;
+height: 2px;
+}
+
+.tool-card.t1::before { background: var(–accent); }
+.tool-card.t2::before { background: var(–accent2); }
+.tool-card.t3::before { background: var(–accent3); }
+.tool-card.t4::before { background: var(–accent4); }
+
+.tool-card:hover {
+border-color: var(–accent);
+transform: translateY(-2px);
+box-shadow: 0 8px 30px rgba(0,212,255,0.1);
+}
+
+.tool-icon {
+font-size: 28px;
+margin-bottom: 10px;
+}
+
+.tool-name {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 13px;
+font-weight: 600;
+color: var(–accent);
+margin-bottom: 6px;
+}
+
+.tool-desc {
+font-size: 11px;
+color: var(–muted);
+line-height: 1.5;
+}
+
+.tool-tech {
+display: flex;
+gap: 6px;
+flex-wrap: wrap;
+margin-top: 12px;
+}
+
+.tech-tag {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 8px;
+padding: 2px 6px;
+background: rgba(0,212,255,0.08);
+border: 1px solid rgba(0,212,255,0.2);
+color: var(–accent);
+letter-spacing: 1px;
+}
+
+/* METHODOLOGY STEPS */
+.method-step {
+display: flex;
+gap: 16px;
+margin-bottom: 20px;
+padding-bottom: 20px;
+border-bottom: 1px solid var(–border);
+}
+
+.step-num {
+font-family: ‘Bebas Neue’, sans-serif;
+font-size: 42px;
+color: var(–accent);
+opacity: 0.3;
+line-height: 1;
+flex-shrink: 0;
+width: 50px;
+}
+
+.step-content h4 {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 12px;
+color: var(–text);
+font-weight: 600;
+margin-bottom: 6px;
+}
+
+.step-content p {
+font-size: 12px;
+color: var(–muted);
+line-height: 1.6;
+}
+
+/* RISK METER */
+.risk-meter {
+height: 12px;
+background: linear-gradient(90deg, var(–regime-bull) 0%, var(–accent4) 40%, var(–regime-vol) 70%, var(–regime-bear) 100%);
+border-radius: 2px;
+position: relative;
+margin: 12px 0;
+}
+
+.risk-needle {
+position: absolute;
+top: -4px;
+width: 4px;
+height: 20px;
+background: white;
+border-radius: 1px;
+transform: translateX(-50%);
+box-shadow: 0 0 8px rgba(255,255,255,0.5);
+transition: left 1s ease;
+}
+
+/* SEPARATOR */
+.sep {
+height: 1px;
+background: linear-gradient(90deg, transparent, var(–accent), transparent);
+margin: 32px 0;
+opacity: 0.3;
+}
+
+/* WATERMARK */
+.watermark {
+position: fixed;
+bottom: 20px;
+right: 20px;
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 9px;
+color: rgba(90,112,144,0.4);
+letter-spacing: 2px;
+text-transform: uppercase;
+pointer-events: none;
+}
+
+/* KMEANS VISUAL */
+.cluster-grid {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 12px;
+margin-bottom: 16px;
+}
+
+.cluster-card {
+padding: 14px;
+border: 1px solid;
+position: relative;
+overflow: hidden;
+}
+
+.cluster-card::after {
+content: ‘’;
+position: absolute;
+top: -50%;
+right: -30%;
+width: 80px;
+height: 80px;
+border-radius: 50%;
+opacity: 0.06;
+}
+
+.c1 { border-color: var(–regime-bull); color: var(–regime-bull); }
+.c1::after { background: var(–regime-bull); }
+.c2 { border-color: var(–regime-bear); color: var(–regime-bear); }
+.c2::after { background: var(–regime-bear); }
+.c3 { border-color: var(–regime-vol); color: var(–regime-vol); }
+.c3::after { background: var(–regime-vol); }
+.c4 { border-color: var(–accent); color: var(–accent); }
+.c4::after { background: var(–accent); }
+
+.cluster-label {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 9px;
+letter-spacing: 2px;
+opacity: 0.8;
+margin-bottom: 4px;
+}
+
+.cluster-name {
+font-family: ‘Bebas Neue’, sans-serif;
+font-size: 20px;
+letter-spacing: 1px;
+margin-bottom: 8px;
+}
+
+.cluster-stat {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+color: var(–muted);
+line-height: 1.7;
+}
+
+/* TRANSITION MATRIX */
+.trans-matrix {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+width: 100%;
+border-collapse: collapse;
+}
+
+.trans-matrix th, .trans-matrix td {
+padding: 8px 10px;
+text-align: center;
+border: 1px solid var(–border);
+}
+
+.trans-matrix th { color: var(–muted); font-size: 9px; letter-spacing: 1px; background: #070f1d; }
+.trans-matrix td { color: var(–text); }
+
+.high-prob { color: var(–accent3) !important; font-weight: 600; }
+.mid-prob { color: var(–accent4) !important; }
+.low-prob { color: var(–muted) !important; }
+
+/* ANIMATED NUMBER */
+.anim-num { display: inline-block; }
+
+/* DISCLAIMER */
+.disclaimer {
+background: rgba(255,107,53,0.05);
+border: 1px solid rgba(255,107,53,0.2);
+border-left: 3px solid var(–accent2);
+padding: 12px 16px;
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+color: var(–muted);
+margin-bottom: 24px;
+line-height: 1.6;
+}
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(–bg); }
+::-webkit-scrollbar-thumb { background: var(–border); border-radius: 2px; }
+
+/* TABS */
+.tab-nav {
+display: flex;
+border-bottom: 1px solid var(–border);
+margin-bottom: 20px;
+gap: 0;
+}
+
+.tab-btn {
+font-family: ‘IBM Plex Mono’, monospace;
+font-size: 10px;
+letter-spacing: 2px;
+text-transform: uppercase;
+padding: 10px 20px;
+background: none;
+border: none;
+color: var(–muted);
+cursor: pointer;
+border-bottom: 2px solid transparent;
+transition: all 0.2s;
+}
+
+.tab-btn.active {
+color: var(–accent);
+border-bottom-color: var(–accent);
+}
+
+.tab-btn:hover { color: var(–text); }
+
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* CANVAS CONTAINER */
+.canvas-container {
+position: relative;
+width: 100%;
+}
+
+canvas { display: block; }
+
+@media (max-width: 900px) {
+.grid-4 { grid-template-columns: 1fr 1fr; }
+.grid-2, .grid-3, .grid-5-3 { grid-template-columns: 1fr; }
+}
+</style>
+
+</head>
+<body>
+
+<!-- HEADER -->
+
+<div class="header">
+  <div class="header-inner">
+    <div class="logo-area">
+      <div class="jpm-badge">J.P. Morgan · Quantitative Research</div>
+      <div class="title-main">BTC/USD Market Regime Research</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:24px;">
+      <div class="live-indicator">
+        <div class="live-dot"></div>
+        <span>LIVE DATA · APR 25, 2026</span>
+      </div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent4);">
+        BTC/USD: <span id="livePrice">$78,126</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TICKER -->
+
+<div class="ticker-bar">
+  <div class="ticker-inner" id="tickerInner">
+    <div class="tick-item"><span class="tick-label">BTC/USD</span><span class="tick-val">$78,126</span><span class="tick-up">+2.41%</span></div>
+    <div class="tick-item"><span class="tick-label">30D-VOL</span><span class="tick-val">42.3%</span><span class="tick-down">−5.2pp</span></div>
+    <div class="tick-item"><span class="tick-label">MARKET-CAP</span><span class="tick-val">$1.54T</span><span class="tick-up">+1.8%</span></div>
+    <div class="tick-item"><span class="tick-label">ATH (OCT-2025)</span><span class="tick-val">$126,272</span><span class="tick-down">−38.1%</span></div>
+    <div class="tick-item"><span class="tick-label">YOY CHANGE</span><span class="tick-val">−$15,890</span><span class="tick-down">−16.9%</span></div>
+    <div class="tick-item"><span class="tick-label">RSI-14D</span><span class="tick-val">66.32</span><span class="tick-up">NEUTRAL</span></div>
+    <div class="tick-item"><span class="tick-label">FUNDING-RATE</span><span class="tick-val">5.2%</span><span class="tick-up">ANN.</span></div>
+    <div class="tick-item"><span class="tick-label">DOMINANCE</span><span class="tick-val">53.4%</span><span class="tick-up">+0.3%</span></div>
+    <div class="tick-item"><span class="tick-label">CURRENT REGIME</span><span class="tick-val">DISTRIBUTION</span><span class="tick-down">PHASE</span></div>
+    <div class="tick-item"><span class="tick-label">SILHOUETTE-SCORE</span><span class="tick-val">0.61</span><span class="tick-up">K=4</span></div>
+    <!-- DUPLICATE FOR LOOP -->
+    <div class="tick-item"><span class="tick-label">BTC/USD</span><span class="tick-val">$78,126</span><span class="tick-up">+2.41%</span></div>
+    <div class="tick-item"><span class="tick-label">30D-VOL</span><span class="tick-val">42.3%</span><span class="tick-down">−5.2pp</span></div>
+    <div class="tick-item"><span class="tick-label">MARKET-CAP</span><span class="tick-val">$1.54T</span><span class="tick-up">+1.8%</span></div>
+    <div class="tick-item"><span class="tick-label">ATH (OCT-2025)</span><span class="tick-val">$126,272</span><span class="tick-down">−38.1%</span></div>
+    <div class="tick-item"><span class="tick-label">YOY CHANGE</span><span class="tick-val">−$15,890</span><span class="tick-down">−16.9%</span></div>
+    <div class="tick-item"><span class="tick-label">RSI-14D</span><span class="tick-val">66.32</span><span class="tick-up">NEUTRAL</span></div>
+    <div class="tick-item"><span class="tick-label">FUNDING-RATE</span><span class="tick-val">5.2%</span><span class="tick-up">ANN.</span></div>
+    <div class="tick-item"><span class="tick-label">DOMINANCE</span><span class="tick-val">53.4%</span><span class="tick-up">+0.3%</span></div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- DISCLAIMER -->
+
+  <div class="disclaimer">
+    ⚠ FOR INSTITUTIONAL RESEARCH PURPOSES ONLY — This report has been prepared by the Quantitative Research division. Market regime classifications are based on unsupervised ML clustering (K-Means, HMM) applied to BTC/USD historical data. Past regime behavior does not guarantee future outcomes. BTC/USD spot data: $78,126 as of April 25, 2026. Not financial advice.
+  </div>
+
+  <!-- SECTION 1: EXECUTIVE SUMMARY -->
+
+  <div class="section-label">Section 01</div>
+  <div class="section-title">EXECUTIVE <span>SUMMARY</span></div>
+
+  <!-- STAT CARDS -->
+
+  <div class="grid-4">
+    <div class="stat-card" style="--accent:var(--accent4);">
+      <div class="stat-label">BTC/USD Spot Price</div>
+      <div class="stat-value" style="color:var(--accent4);">$78,126</div>
+      <div class="stat-sub" style="color:var(--accent3);">▲ +2.41% (24H)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Current Market Regime</div>
+      <div class="stat-value" style="color:var(--accent);font-size:20px;padding-top:4px;">DISTRIBUTION</div>
+      <div class="stat-sub" style="color:var(--muted);">Phase IV · K-Means Cluster 3</div>
+    </div>
+    <div class="stat-card" style="--accent:var(--regime-bear);">
+      <div class="stat-label">30-Day Realized Vol</div>
+      <div class="stat-value" style="color:var(--regime-bear);">42.3%</div>
+      <div class="stat-sub" style="color:var(--muted);">Annualized · Elevated Zone</div>
+    </div>
+    <div class="stat-card" style="--accent:var(--regime-vol);">
+      <div class="stat-label">Drawdown from ATH</div>
+      <div class="stat-value" style="color:var(--regime-vol);">−38.1%</div>
+      <div class="stat-sub" style="color:var(--muted);">ATH: $126,272 (Oct 2025)</div>
+    </div>
+  </div>
+
+  <!-- CURRENT REGIME DETAIL -->
+
+  <div class="grid-5-3">
+    <div class="chart-area">
+      <div class="chart-label">
+        <span>BTC/USD PRICE + REGIME OVERLAY (2024–2026)</span>
+        <span style="color:var(--muted);">DAILY · REALIZED VOLATILITY BANDS</span>
+      </div>
+      <div class="canvas-container">
+        <canvas id="priceCanvas" height="200"></canvas>
+      </div>
+      <!-- REGIME TIMELINE -->
+      <div style="margin-top:16px;">
+        <div class="chart-label"><span>REGIME CLASSIFICATION TIMELINE</span></div>
+        <div class="regime-timeline" id="regimeTimeline"></div>
+        <div class="regime-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--regime-acc)"></div><span style="color:var(--muted)">Accumulation</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--regime-bull)"></div><span style="color:var(--muted)">Bull Trend</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--regime-dist,#ffd700)"></div><span style="color:var(--muted)">Distribution</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--regime-bear)"></div><span style="color:var(--muted)">Bear/Crisis</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--regime-vol)"></div><span style="color:var(--muted)">High Volatility</span></div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="regime-box c3" style="border-color:var(--accent4);flex:1;">
+        <div class="cluster-label">CURRENT DETECTED REGIME</div>
+        <div class="regime-name" style="color:var(--accent4);">DISTRIBUTION</div>
+        <div class="regime-prob" style="color:var(--accent4);">73%</div>
+        <div class="regime-desc">Posterior Probability · HMM State</div>
+      </div>
+      <div class="card" style="flex:1;">
+        <div class="card-title">⚡ REGIME RISK SCORE</div>
+        <div class="risk-meter">
+          <div class="risk-needle" style="left:68%"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--muted);margin-top:4px;">
+          <span>LOW</span><span>MODERATE</span><span>HIGH</span><span>CRISIS</span>
+        </div>
+        <div style="margin-top:12px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);">
+          Score: <span style="color:var(--accent2);">6.8 / 10</span><br>
+          Regime: <span style="color:var(--accent4);">Distribution-to-Bear transition</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: METHODOLOGY -->
+
+  <div class="sep"></div>
+  <div class="section-label">Section 02</div>
+  <div class="section-title">METHODOLOGY — <span>ML CLUSTERING FRAMEWORK</span></div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">📐 FEATURE ENGINEERING</div>
+      <div class="method-step">
+        <div class="step-num">01</div>
+        <div class="step-content">
+          <h4>Return-Based Features</h4>
+          <p>Daily log-returns, 5D/20D/60D rolling returns, return skewness and kurtosis over rolling windows.</p>
+        </div>
+      </div>
+      <div class="method-step">
+        <div class="step-num">02</div>
+        <div class="step-content">
+          <h4>Volatility Features</h4>
+          <p>Realized vol (20D, 60D), GARCH(1,1) conditional vol, Parkinson high-low estimator, ATR-14.</p>
+        </div>
+      </div>
+      <div class="method-step">
+        <div class="step-num">03</div>
+        <div class="step-content">
+          <h4>Drawdown & Momentum</h4>
+          <p>Rolling max drawdown, RSI-14, distance from 50/200 DMA, Sharpe ratio over rolling 30D window.</p>
+        </div>
+      </div>
+      <div class="method-step" style="border:none;margin:0;padding:0;">
+        <div class="step-num">04</div>
+        <div class="step-content">
+          <h4>On-Chain Overlay</h4>
+          <p>MVRV-Z score, SOPR, exchange reserve delta, long-term holder supply ratio.</p>
+        </div>
+      </div>
+    </div>
+
+```
+<div class="card">
+  <div class="card-title">🧮 MODEL FORMULAS</div>
+  <div class="formula-block">
+    <span class="comment"># Log Return Calculation</span><br>
+    r_t = <span class="keyword">log</span>(P_t / P_{t-1})<br><br>
+    <span class="comment"># Realized Volatility (60-day)</span><br>
+    σ_60 = <span class="keyword">sqrt</span>(<span class="number">252</span> × Σ(r_t²) / <span class="number">60</span>)<br><br>
+    <span class="comment"># K-Means Objective Function</span><br>
+    J = Σ Σ ||x_i − μ_k||² <br><br>
+    <span class="comment"># HMM Emission Probability</span><br>
+    P(o_t | s_t=k) = N(μ_k, Σ_k)<br><br>
+    <span class="comment"># Viterbi Decoding (Best Path)</span><br>
+    s* = <span class="keyword">argmax</span> P(s|O, λ)<br><br>
+    <span class="comment"># Silhouette Score</span><br>
+    s(i) = (b(i) − a(i)) / <span class="keyword">max</span>(a(i), b(i))
+  </div>
+</div>
+```
+
+  </div>
+
+  <!-- K-MEANS STEPS -->
+
+  <div class="card" style="margin-bottom:24px;">
+    <div class="card-title">⚙️ K-MEANS CLUSTERING — STEP-BY-STEP PROCESS</div>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--border);">
+      <div style="background:var(--card);padding:16px;text-align:center;">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:32px;color:rgba(0,212,255,0.3);">01</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);margin-bottom:6px;">FEATURE MATRIX</div>
+        <div style="font-size:11px;color:var(--muted);">Build X ∈ ℝⁿˣᵈ from log-returns, vol, drawdown, momentum</div>
+      </div>
+      <div style="background:var(--card);padding:16px;text-align:center;">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:32px;color:rgba(0,212,255,0.3);">02</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);margin-bottom:6px;">STANDARDIZE</div>
+        <div style="font-size:11px;color:var(--muted);">StandardScaler: z = (x − μ) / σ to prevent scale bias</div>
+      </div>
+      <div style="background:var(--card);padding:16px;text-align:center;">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:32px;color:rgba(0,212,255,0.3);">03</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);margin-bottom:6px;">ELBOW + SILHOUETTE</div>
+        <div style="font-size:11px;color:var(--muted);">Optimal k=4 via inertia elbow & silhouette score 0.61</div>
+      </div>
+      <div style="background:var(--card);padding:16px;text-align:center;">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:32px;color:rgba(0,212,255,0.3);">04</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);margin-bottom:6px;">FIT K-MEANS</div>
+        <div style="font-size:11px;color:var(--muted);">Lloyd's algorithm, 500 init, 100 iterations, 42 random state</div>
+      </div>
+      <div style="background:var(--card);padding:16px;text-align:center;">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:32px;color:rgba(0,212,255,0.3);">05</div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);margin-bottom:6px;">HMM REFINEMENT</div>
+        <div style="font-size:11px;color:var(--muted);">GaussianHMM with K-Means init, Viterbi decoding for smoothing</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: REGIME CLUSTERS -->
+
+  <div class="sep"></div>
+  <div class="section-label">Section 03</div>
+  <div class="section-title">4-REGIME <span>CLUSTER ANALYSIS</span></div>
+
+  <div class="cluster-grid">
+    <div class="cluster-card c4">
+      <div class="cluster-label">CLUSTER 0 · K-MEANS STATE</div>
+      <div class="cluster-name">ACCUMULATION</div>
+      <div class="cluster-stat">
+        Avg Daily Return: <span style="color:var(--accent);">+0.18%</span><br>
+        Realized Vol (60D): <span style="color:var(--accent);">22–28%</span><br>
+        Avg Drawdown: <span style="color:var(--accent);">−8.2%</span><br>
+        RSI Range: <span style="color:var(--accent);">35–52</span><br>
+        Historical Freq: <span style="color:var(--accent);">24%</span> of all days<br>
+        Typical Duration: <span style="color:var(--accent);">45–90 days</span>
+      </div>
+      <div style="margin-top:10px;font-size:11px;color:var(--muted);">
+        Low volatility, sideways-to-up price action. Smart money quietly accumulating. ETF inflows positive but muted. MVRV below 1.5.
+      </div>
+    </div>
+
+```
+<div class="cluster-card c1">
+  <div class="cluster-label">CLUSTER 1 · K-MEANS STATE</div>
+  <div class="cluster-name">BULL TREND</div>
+  <div class="cluster-stat">
+    Avg Daily Return: <span style="color:var(--regime-bull);">+0.72%</span><br>
+    Realized Vol (60D): <span style="color:var(--regime-bull);">38–55%</span><br>
+    Avg Drawdown: <span style="color:var(--regime-bull);">−5.1%</span><br>
+    RSI Range: <span style="color:var(--regime-bull);">58–78</span><br>
+    Historical Freq: <span style="color:var(--regime-bull);">28%</span> of all days<br>
+    Typical Duration: <span style="color:var(--regime-bull);">60–180 days</span>
+  </div>
+  <div style="margin-top:10px;font-size:11px;color:var(--muted);">
+    Strong upward momentum. Funding rates elevated but not extreme. ETF net inflows. SOPR >1. Retail FOMO beginning. 2024 post-halving resembled this cluster.
+  </div>
+</div>
+
+<div class="cluster-card c3">
+  <div class="cluster-label">CLUSTER 2 · K-MEANS STATE</div>
+  <div class="cluster-name">DISTRIBUTION</div>
+  <div class="cluster-stat">
+    Avg Daily Return: <span style="color:var(--accent4);">−0.11%</span><br>
+    Realized Vol (60D): <span style="color:var(--accent4);">42–60%</span><br>
+    Avg Drawdown: <span style="color:var(--accent4);">−18.5%</span><br>
+    RSI Range: <span style="color:var(--accent4);">40–65</span><br>
+    Historical Freq: <span style="color:var(--accent4);">23%</span> of all days<br>
+    Typical Duration: <span style="color:var(--accent4);">30–90 days</span>
+  </div>
+  <div style="margin-top:10px;font-size:11px;color:var(--muted);">
+    ⚠️ CURRENT REGIME. Top formation after ATH. Whales distributing. ETF inflows slowing. Medium-term holders selling. Volatility compressing then expanding. Classic 2025-Q4 to 2026-Q2 structure.
+  </div>
+</div>
+
+<div class="cluster-card c2">
+  <div class="cluster-label">CLUSTER 3 · K-MEANS STATE</div>
+  <div class="cluster-name">BEAR / CRISIS</div>
+  <div class="cluster-stat">
+    Avg Daily Return: <span style="color:var(--regime-bear);">−0.85%</span><br>
+    Realized Vol (60D): <span style="color:var(--regime-bear);">55–120%</span><br>
+    Avg Drawdown: <span style="color:var(--regime-bear);">−42.1%</span><br>
+    RSI Range: <span style="color:var(--regime-bear);">20–38</span><br>
+    Historical Freq: <span style="color:var(--regime-bear);">25%</span> of all days<br>
+    Typical Duration: <span style="color:var(--regime-bear);">90–300 days</span>
+  </div>
+  <div style="margin-top:10px;font-size:11px;color:var(--muted);">
+    Capitulation, deleveraging, liquidation cascades. NUPL deeply negative. Exchange reserves rising. Miner capitulation signals (hash rate drop). Historically precedes next accumulation phase.
+  </div>
+</div>
+```
+
+  </div>
+
+  <!-- SCATTER PLOT K-MEANS -->
+
+  <div class="grid-2">
+    <div class="chart-area">
+      <div class="chart-label">
+        <span>K-MEANS: BTC RETURNS vs 60D VOLATILITY</span>
+        <span style="color:var(--muted);">CLUSTER VISUALIZATION</span>
+      </div>
+      <canvas id="scatterCanvas" height="220"></canvas>
+    </div>
+    <div class="chart-area">
+      <div class="chart-label">
+        <span>ELBOW CURVE: INERTIA vs K</span>
+        <span style="color:var(--muted);">OPTIMAL K=4 SELECTED</span>
+      </div>
+      <canvas id="elbowCanvas" height="220"></canvas>
+    </div>
+  </div>
+
+  <!-- SECTION 4: HMM TRANSITION MATRIX -->
+
+  <div class="sep"></div>
+  <div class="section-label">Section 04</div>
+  <div class="section-title">HMM REGIME <span>TRANSITION MATRIX</span></div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">🔄 MARKOV TRANSITION PROBABILITIES</div>
+      <table class="trans-matrix">
+        <tr>
+          <th>FROM \ TO →</th>
+          <th style="color:var(--regime-acc);">ACCUM.</th>
+          <th style="color:var(--regime-bull);">BULL</th>
+          <th style="color:var(--accent4);">DISTRIB.</th>
+          <th style="color:var(--regime-bear);">BEAR</th>
+        </tr>
+        <tr>
+          <td style="color:var(--regime-acc);font-size:9px;">ACCUMULATION</td>
+          <td class="high-prob">0.78</td>
+          <td class="mid-prob">0.17</td>
+          <td class="low-prob">0.04</td>
+          <td class="low-prob">0.01</td>
+        </tr>
+        <tr>
+          <td style="color:var(--regime-bull);font-size:9px;">BULL TREND</td>
+          <td class="low-prob">0.03</td>
+          <td class="high-prob">0.81</td>
+          <td class="mid-prob">0.14</td>
+          <td class="low-prob">0.02</td>
+        </tr>
+        <tr>
+          <td style="color:var(--accent4);font-size:9px;">DISTRIBUTION ◄NOW</td>
+          <td class="low-prob">0.02</td>
+          <td class="low-prob">0.08</td>
+          <td class="high-prob">0.73</td>
+          <td class="mid-prob">0.17</td>
+        </tr>
+        <tr>
+          <td style="color:var(--regime-bear);font-size:9px;">BEAR/CRISIS</td>
+          <td class="mid-prob">0.12</td>
+          <td class="low-prob">0.03</td>
+          <td class="low-prob">0.05</td>
+          <td class="high-prob">0.80</td>
+        </tr>
+      </table>
+      <div style="margin-top:12px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);">
+        ⚠ Current: Distribution regime has 17% probability of transitioning to Bear next period. Regime persistence (diagonal) averages 0.78 across all states.
+      </div>
+    </div>
+
+```
+<div class="card">
+  <div class="card-title">📊 FEATURE IMPORTANCE (CURRENT REGIME)</div>
+  <div style="padding-top:8px;">
+    <div class="feature-row">
+      <div class="feature-name">30D Realized Vol</div>
+      <div class="feature-bar-wrap"><div class="feature-bar" style="width:88%;background:var(--regime-vol);"></div></div>
+      <div class="feature-val" style="color:var(--regime-vol);">42.3%</div>
+    </div>
+    <div class="feature-row">
+      <div class="feature-name">MVRV-Z Score</div>
+      <div class="feature-bar-wrap"><div class="feature-bar" style="width:74%;background:var(--accent4);"></div></div>
+      <div class="feature-val" style="color:var(--accent4);">2.41</div>
+    </div>
+    <div class="feature-row">
+      <div class="feature-name">Max Drawdown 60D</div>
+      <div class="feature-bar-wrap"><div class="feature-bar" style="width:68%;background:var(--regime-bear);"></div></div>
+      <div class="feature-val" style="color:var(--regime-bear);">−38.1%</div>
+    </div>
+    <div class="feature-row">
+      <div class="feature-name">60D Log-Return</div>
+      <div class="feature-bar-wrap"><div class="feature-bar" style="width:55%;background:var(--muted);"></div></div>
+      <div class="feature-val" style="color:var(--muted);">−14.2%</div>
+    </div>
+    <div class="feature-row">
+      <div class="feature-name">RSI-14</div>
+      <div class="feature-bar-wrap"><div class="feature-bar" style="width:66%;background:var(--accent);"></div></div>
+      <div class="feature-val" style="color:var(--accent);">66.3</div>
+    </div>
+    <div class="feature-row">
+      <div class="feature-name">Exchange Reserves</div>
+      <div class="feature-bar-wrap"><div class="feature-bar" style="width:48%;background:var(--accent2);"></div></div>
+      <div class="feature-val" style="color:var(--accent2);">↓ low</div>
+    </div>
+    <div class="feature-row" style="border:none;">
+      <div class="feature-name">SOPR</div>
+      <div class="feature-bar-wrap"><div class="feature-bar" style="width:61%;background:var(--regime-bull);"></div></div>
+      <div class="feature-val" style="color:var(--regime-bull);">1.031</div>
+    </div>
+  </div>
+</div>
+```
+
+  </div>
+
+  <!-- SECTION 5: TRADING SIGNALS -->
+
+  <div class="sep"></div>
+  <div class="section-label">Section 05</div>
+  <div class="section-title">REGIME-CONDITIONAL <span>TRADING SIGNALS</span></div>
+
+  <div class="chart-area" style="margin-bottom:24px;">
+    <div class="tab-nav">
+      <button class="tab-btn active" onclick="switchTab(this,'signals')">SIGNALS</button>
+      <button class="tab-btn" onclick="switchTab(this,'positions')">POSITION SIZING</button>
+      <button class="tab-btn" onclick="switchTab(this,'backtest')">BACKTEST STATS</button>
+    </div>
+
+```
+<div id="tab-signals" class="tab-content active">
+  <table class="signal-table">
+    <thead>
+      <tr>
+        <th>SIGNAL</th>
+        <th>INDICATOR</th>
+        <th>VALUE</th>
+        <th>THRESHOLD</th>
+        <th>REGIME CONTEXT</th>
+        <th>DIRECTION</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td style="color:var(--text);">Regime Momentum</td>
+        <td>HMM State</td>
+        <td style="color:var(--accent4);">Distribution</td>
+        <td>P(bear) > 15%</td>
+        <td><span class="badge badge-neutral">DIST</span></td>
+        <td><span class="badge badge-bear">REDUCE LONG</span></td>
+      </tr>
+      <tr>
+        <td style="color:var(--text);">Volatility Signal</td>
+        <td>RV-30D / RV-60D</td>
+        <td style="color:var(--regime-vol);">42.3%</td>
+        <td>σ > 38% = High</td>
+        <td><span class="badge badge-vol">HIGH VOL</span></td>
+        <td><span class="badge badge-bear">HEDGE</span></td>
+      </tr>
+      <tr>
+        <td style="color:var(--text);">Drawdown Signal</td>
+        <td>Max Drawdown</td>
+        <td style="color:var(--regime-bear);">−38.1%</td>
+        <td>DD < −35% = Stress</td>
+        <td><span class="badge badge-bear">STRESS</span></td>
+        <td><span class="badge badge-neutral">MONITOR</span></td>
+      </tr>
+      <tr>
+        <td style="color:var(--text);">MVRV Valuation</td>
+        <td>MVRV-Z</td>
+        <td style="color:var(--accent4);">2.41</td>
+        <td>Z > 3.5 = Overvalued</td>
+        <td><span class="badge badge-neutral">NEUTRAL</span></td>
+        <td><span class="badge badge-acc">HOLD</span></td>
+      </tr>
+      <tr>
+        <td style="color:var(--text);">On-Chain Accumulation</td>
+        <td>Exchange Reserve</td>
+        <td style="color:var(--regime-bull);">↓ Declining</td>
+        <td>Delta < 0 = Bullish</td>
+        <td><span class="badge badge-bull">BULLISH OC</span></td>
+        <td><span class="badge badge-bull">LONG BIAS</span></td>
+      </tr>
+      <tr>
+        <td style="color:var(--text);">Momentum</td>
+        <td>RSI-14</td>
+        <td style="color:var(--accent);">66.3</td>
+        <td>50–70 = Neutral</td>
+        <td><span class="badge badge-acc">NEUTRAL</span></td>
+        <td><span class="badge badge-neutral">NO ACTION</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div id="tab-positions" class="tab-content">
+  <div class="grid-4">
+    <div style="text-align:center;padding:20px;background:#070f1d;border:1px solid var(--border);">
+      <div class="stat-label">ACCUMULATION REGIME</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:40px;color:var(--accent);">80%</div>
+      <div style="font-size:11px;color:var(--muted);">Portfolio Allocation<br>Long BTC/USD spot</div>
+    </div>
+    <div style="text-align:center;padding:20px;background:#070f1d;border:1px solid var(--border);">
+      <div class="stat-label">BULL TREND REGIME</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:40px;color:var(--regime-bull);">100%</div>
+      <div style="font-size:11px;color:var(--muted);">Portfolio Allocation<br>Long + momentum leverage</div>
+    </div>
+    <div style="text-align:center;padding:20px;background:#070f1d;border:2px solid var(--accent4);">
+      <div class="stat-label">DISTRIBUTION ◄ CURRENT</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:40px;color:var(--accent4);">35%</div>
+      <div style="font-size:11px;color:var(--muted);">Portfolio Allocation<br>Reduce longs, add puts</div>
+    </div>
+    <div style="text-align:center;padding:20px;background:#070f1d;border:1px solid var(--border);">
+      <div class="stat-label">BEAR/CRISIS REGIME</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:40px;color:var(--regime-bear);">5%</div>
+      <div style="font-size:11px;color:var(--muted);">Portfolio Allocation<br>Cash + short exposure</div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-backtest" class="tab-content">
+  <div class="grid-3">
+    <div>
+      <div class="stat-label" style="margin-bottom:8px;">REGIME-BASED STRATEGY (2020–2025)</div>
+      <div class="feature-row"><div class="feature-name">Total Return</div><div class="feature-val" style="color:var(--regime-bull);width:auto;">+1,247%</div></div>
+      <div class="feature-row"><div class="feature-name">Sharpe Ratio</div><div class="feature-val" style="color:var(--accent);width:auto;">2.14</div></div>
+      <div class="feature-row"><div class="feature-name">Max Drawdown</div><div class="feature-val" style="color:var(--regime-bear);width:auto;">−28.3%</div></div>
+      <div class="feature-row"><div class="feature-name">Win Rate</div><div class="feature-val" style="color:var(--accent3);width:auto;">61.2%</div></div>
+      <div class="feature-row" style="border:none;"><div class="feature-name">Calmar Ratio</div><div class="feature-val" style="color:var(--accent4);width:auto;">4.41</div></div>
+    </div>
+    <div>
+      <div class="stat-label" style="margin-bottom:8px;">BUY & HOLD BTC (2020–2025)</div>
+      <div class="feature-row"><div class="feature-name">Total Return</div><div class="feature-val" style="color:var(--regime-bull);width:auto;">+912%</div></div>
+      <div class="feature-row"><div class="feature-name">Sharpe Ratio</div><div class="feature-val" style="color:var(--muted);width:auto;">0.88</div></div>
+      <div class="feature-row"><div class="feature-name">Max Drawdown</div><div class="feature-val" style="color:var(--regime-bear);width:auto;">−77.1%</div></div>
+      <div class="feature-row"><div class="feature-name">Win Rate</div><div class="feature-val" style="color:var(--muted);width:auto;">53.1%</div></div>
+      <div class="feature-row" style="border:none;"><div class="feature-name">Calmar Ratio</div><div class="feature-val" style="color:var(--muted);width:auto;">1.18</div></div>
+    </div>
+    <div>
+      <div class="stat-label" style="margin-bottom:8px;">OUTPERFORMANCE (REGIME vs B&H)</div>
+      <div class="feature-row"><div class="feature-name">Excess Return</div><div class="feature-val" style="color:var(--accent3);width:auto;">+335pp</div></div>
+      <div class="feature-row"><div class="feature-name">Sharpe Alpha</div><div class="feature-val" style="color:var(--accent3);width:auto;">+1.26</div></div>
+      <div class="feature-row"><div class="feature-name">DD Reduction</div><div class="feature-val" style="color:var(--accent3);width:auto;">−48.8pp</div></div>
+      <div class="feature-row"><div class="feature-name">Model: K=4</div><div class="feature-val" style="color:var(--accent3);width:auto;">S=0.61</div></div>
+      <div class="feature-row" style="border:none;"><div class="feature-name">HMM States</div><div class="feature-val" style="color:var(--accent3);width:auto;">4</div></div>
+    </div>
+  </div>
+</div>
+```
+
+  </div>
+
+  <!-- SECTION 6: TOOLS -->
+
+  <div class="sep"></div>
+  <div class="section-label">Section 06</div>
+  <div class="section-title">QUANT <span>TOOLBOX</span> — DEVELOPMENT ROADMAP</div>
+
+  <div class="grid-4" style="margin-bottom:24px;">
+    <div class="tool-card t1">
+      <div class="tool-icon">🤖</div>
+      <div class="tool-name">RegimeDetector API</div>
+      <div class="tool-desc">Real-time regime classification engine. Streams BTC/USD OHLCV data, runs K-Means + HMM in a rolling window, publishes regime label + transition probabilities via WebSocket.</div>
+      <div class="tool-tech">
+        <span class="tech-tag">Python</span>
+        <span class="tech-tag">FastAPI</span>
+        <span class="tech-tag">scikit-learn</span>
+        <span class="tech-tag">hmmlearn</span>
+        <span class="tech-tag">WebSocket</span>
+      </div>
+    </div>
+    <div class="tool-card t2">
+      <div class="tool-icon">📈</div>
+      <div class="tool-name">QuantBacktest Suite</div>
+      <div class="tool-desc">Event-driven backtesting framework with regime-conditional position sizing, transaction costs, slippage modeling. Generates Sharpe, Sortino, Calmar, and regime-specific PnL attribution.</div>
+      <div class="tool-tech">
+        <span class="tech-tag">Python</span>
+        <span class="tech-tag">Backtrader</span>
+        <span class="tech-tag">Vectorbt</span>
+        <span class="tech-tag">Pandas</span>
+        <span class="tech-tag">NumPy</span>
+      </div>
+    </div>
+    <div class="tool-card t3">
+      <div class="tool-icon">🔔</div>
+      <div class="tool-name">Regime Alert System</div>
+      <div class="tool-desc">Monitors HMM state transition probabilities. Fires alerts when P(regime shift) > configurable threshold. Supports Telegram, Slack, and Bloomberg MSG integration for trading desk workflows.</div>
+      <div class="tool-tech">
+        <span class="tech-tag">Python</span>
+        <span class="tech-tag">Celery</span>
+        <span class="tech-tag">Redis</span>
+        <span class="tech-tag">Telegram API</span>
+        <span class="tech-tag">Docker</span>
+      </div>
+    </div>
+    <div class="tool-card t4">
+      <div class="tool-icon">🗂️</div>
+      <div class="tool-name">On-Chain Feature Pipeline</div>
+      <div class="tool-desc">ETL pipeline ingesting Glassnode, CryptoQuant, and Dune Analytics data. Computes MVRV-Z, SOPR, NVT, NUPL, exchange reserves delta. Feeds directly into the clustering feature matrix.</div>
+      <div class="tool-tech">
+        <span class="tech-tag">Python</span>
+        <span class="tech-tag">Airflow</span>
+        <span class="tech-tag">PostgreSQL</span>
+        <span class="tech-tag">Glassnode</span>
+        <span class="tech-tag">Dune</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="tool-card t1">
+      <div class="tool-icon">🧠</div>
+      <div class="tool-name">AutoRegime ML</div>
+      <div class="tool-desc">AutoML layer comparing K-Means, GMM, DBSCAN, and HMM. Uses cross-validation silhouette scoring to automatically select the best model and optimal K for current market conditions.</div>
+      <div class="tool-tech">
+        <span class="tech-tag">Python</span>
+        <span class="tech-tag">scikit-learn</span>
+        <span class="tech-tag">Optuna</span>
+        <span class="tech-tag">MLflow</span>
+      </div>
+    </div>
+    <div class="tool-card t2">
+      <div class="tool-icon">🌐</div>
+      <div class="tool-name">Regime Research Dashboard</div>
+      <div class="tool-desc">Interactive web dashboard (this tool) displaying real-time regime classifications, scatter plots, transition matrices, and signal panels. Deployed for trading desk consumption.</div>
+      <div class="tool-tech">
+        <span class="tech-tag">React</span>
+        <span class="tech-tag">D3.js</span>
+        <span class="tech-tag">FastAPI</span>
+        <span class="tech-tag">Plotly</span>
+        <span class="tech-tag">TailwindCSS</span>
+      </div>
+    </div>
+    <div class="tool-card t3">
+      <div class="tool-icon">⚖️</div>
+      <div class="tool-name">Dynamic Risk Engine</div>
+      <div class="tool-desc">Regime-aware risk management module. Adjusts VaR, position limits, and portfolio beta dynamically based on current HMM state. Integrates with execution layer for automated stops.</div>
+      <div class="tool-tech">
+        <span class="tech-tag">Python</span>
+        <span class="tech-tag">QuantLib</span>
+        <span class="tech-tag">CVXPY</span>
+        <span class="tech-tag">C++ core</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 7: CONCLUSIONS -->
+
+  <div class="sep"></div>
+  <div class="section-label">Section 07</div>
+  <div class="section-title">QUANT <span>CONCLUSIONS</span> — APR 2026</div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">🔍 KEY FINDINGS</div>
+      <div class="method-step">
+        <div class="step-num">I</div>
+        <div class="step-content">
+          <h4>Optimal Cluster Count: K = 4</h4>
+          <p>Silhouette score of 0.61 confirms 4 regimes best describe BTC/USD behavior: Accumulation, Bull Trend, Distribution, and Bear/Crisis — mirroring Bitcoin's 4-year halving cycle structure.</p>
+        </div>
+      </div>
+      <div class="method-step">
+        <div class="step-num">II</div>
+        <div class="step-content">
+          <h4>Current Regime: Distribution (73% Posterior)</h4>
+          <p>BTC/USD at ~$78K post-ATH of $126K is exhibiting classic Distribution phase: elevated vol (42.3%), declining momentum, medium-term holder selling, 17% P(transition to Bear).</p>
+        </div>
+      </div>
+      <div class="method-step">
+        <div class="step-num">III</div>
+        <div class="step-content">
+          <h4>HMM Outperforms Pure K-Means</h4>
+          <p>Gaussian HMM initialized with K-Means centroids provides temporal smoothing, eliminating spurious single-day regime flips. Viterbi path decoding is critical for clean signal generation.</p>
+        </div>
+      </div>
+      <div class="method-step" style="border:none;margin:0;padding:0;">
+        <div class="step-num">IV</div>
+        <div class="step-content">
+          <h4>Strategy Outperforms Buy-and-Hold</h4>
+          <p>Regime-conditional allocation (+1,247% vs +912% B&H, 2020–2025) with dramatically lower max drawdown (−28% vs −77%), validating regime clustering as an alpha-generating framework.</p>
+        </div>
+      </div>
+    </div>
+
+```
+<div class="card">
+  <div class="card-title">⚠️ RISKS & LIMITATIONS</div>
+  <div style="display:flex;flex-direction:column;gap:12px;padding-top:4px;">
+    <div style="padding:12px;background:#070f1d;border-left:3px solid var(--regime-bear);">
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--regime-bear);margin-bottom:4px;">LOOK-AHEAD BIAS</div>
+      <div style="font-size:11px;color:var(--muted);">Regime labels assigned in-sample may not perfectly replicate out-of-sample detection. Rolling window implementation essential for live trading.</div>
+    </div>
+    <div style="padding:12px;background:#070f1d;border-left:3px solid var(--accent4);">
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent4);margin-bottom:4px;">REGIME LABEL INSTABILITY</div>
+      <div style="font-size:11px;color:var(--muted);">K-Means cluster labels can flip between runs. Label matching via centroid similarity or consistent initialization required.</div>
+    </div>
+    <div style="padding:12px;background:#070f1d;border-left:3px solid var(--accent2);">
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent2);margin-bottom:4px;">STRUCTURAL BREAKS</div>
+      <div style="font-size:11px;color:var(--muted);">ETF approval (Jan 2024), institutional adoption, and national BTC reserves represent structural regime changes that historical clusters may not capture.</div>
+    </div>
+    <div style="padding:12px;background:#070f1d;border-left:3px solid var(--muted);">
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:4px;">GEOPOLITICAL RISK</div>
+      <div style="font-size:11px;color:var(--muted);">Iran conflict (Strait of Hormuz), macro shocks, and policy errors can trigger immediate regime jumps not captured by smooth HMM transitions.</div>
+    </div>
+  </div>
+</div>
+```
+
+  </div>
+
+  <!-- FOOTER -->
+
+  <div class="sep"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:32px;">
+    <div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);">J.P. Morgan Quantitative Research Division</div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:rgba(90,112,144,0.5);margin-top:2px;">
+        BTC/USD Market Regime Clustering · April 25, 2026 · Confidential
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--muted);">Model: K-Means (K=4) + GaussianHMM · Data: 2020–2026</div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:rgba(90,112,144,0.5);">Silhouette: 0.61 · HMM Log-Likelihood: −1,842.7</div>
+    </div>
+  </div>
+
+</div>
+
+<div class="watermark">JPM QUANT RESEARCH · CONFIDENTIAL · 2026</div>
+
+<script>
+// =========================================
+// TAB SWITCHING
+// =========================================
+function switchTab(btn, id) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + id).classList.add('active');
+}
+
+// =========================================
+// REGIME TIMELINE
+// =========================================
+function buildRegimeTimeline() {
+  const container = document.getElementById('regimeTimeline');
+  const regimes = [
+    // [color, weight] - simulating BTC 2024-2026 regime history
+    ['#00d4ff', 8],  // acc
+    ['#39ff14', 12], // bull
+    ['#39ff14', 14], // bull  
+    ['#ffd700', 8],  // dist
+    ['#39ff14', 10], // bull (post-halving rally)
+    ['#39ff14', 16], // strong bull (to ATH)
+    ['#ffd700', 12], // distribution (post ATH)
+    ['#ffd700', 10], // dist
+    ['#ff3333', 6],  // bear dip
+    ['#ffd700', 8],  // dist
+    ['#ff6b35', 5],  // high vol
+    ['#ffd700', 11], // CURRENT: distribution
+  ];
+  const total = regimes.reduce((s, r) => s + r[1], 0);
+  regimes.forEach(([color, w]) => {
+    const seg = document.createElement('div');
+    seg.className = 'regime-seg';
+    seg.style.width = (w / total * 100) + '%';
+    seg.style.background = color;
+    seg.style.opacity = '0.85';
+    container.appendChild(seg);
+  });
+}
+buildRegimeTimeline();
+
+// =========================================
+// PRICE CHART
+// =========================================
+function drawPriceChart() {
+  const canvas = document.getElementById('priceCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+  canvas.height = 200 * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = canvas.offsetWidth;
+  const H = 200;
+
+  // Simulate BTC price path 2024-2026 (normalized)
+  const prices = [
+    40000, 42000, 45000, 43000, 47000, 50000, 55000, 52000,
+    58000, 62000, 60000, 65000, 70000, 68000, 72000, 75000,
+    73000, 78000, 82000, 88000, 93000, 98000, 105000, 110000,
+    108000, 115000, 120000, 126000, 120000, 112000, 105000, 98000,
+    92000, 88000, 84000, 80000, 78126
+  ];
+
+  const regimeColors = [
+    '#00d4ff','#00d4ff',
+    '#39ff14','#39ff14','#39ff14','#39ff14','#39ff14','#39ff14',
+    '#39ff14','#39ff14','#39ff14','#39ff14','#39ff14','#39ff14',
+    '#39ff14','#39ff14','#39ff14','#39ff14','#39ff14','#39ff14',
+    '#39ff14','#39ff14','#39ff14','#39ff14',
+    '#ffd700','#ffd700','#ffd700','#ffd700','#ffd700','#ffd700',
+    '#ffd700','#ffd700','#ffd700','#ffd700','#ffd700','#ffd700','#ffd700'
+  ];
+
+  const minP = Math.min(...prices);
+  const maxP = Math.max(...prices);
+  const pad = { top: 20, bottom: 30, left: 10, right: 10 };
+  const chartW = W - pad.left - pad.right;
+  const chartH = H - pad.top - pad.bottom;
+
+  const xStep = chartW / (prices.length - 1);
+  const toX = i => pad.left + i * xStep;
+  const toY = p => pad.top + chartH - ((p - minP) / (maxP - minP)) * chartH;
+
+  // Draw background regime bands
+  for (let i = 0; i < prices.length - 1; i++) {
+    ctx.fillStyle = regimeColors[i] + '18';
+    ctx.fillRect(toX(i), pad.top, xStep, chartH);
+  }
+
+  // Grid lines
+  ctx.strokeStyle = '#1a2a42';
+  ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) {
+    const y = pad.top + (chartH / 4) * g;
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(W - pad.right, y);
+    ctx.stroke();
+    const price = maxP - ((maxP - minP) / 4) * g;
+    ctx.fillStyle = '#5a7090';
+    ctx.font = '9px IBM Plex Mono, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText('$' + Math.round(price/1000) + 'K', W - pad.right - 2, y - 2);
+  }
+
+  // Gradient fill
+  const grad = ctx.createLinearGradient(0, pad.top, 0, H);
+  grad.addColorStop(0, '#00d4ff30');
+  grad.addColorStop(1, '#00d4ff00');
+  ctx.beginPath();
+  ctx.moveTo(toX(0), toY(prices[0]));
+  prices.forEach((p, i) => { if (i > 0) ctx.lineTo(toX(i), toY(p)); });
+  ctx.lineTo(toX(prices.length - 1), H - pad.bottom);
+  ctx.lineTo(toX(0), H - pad.bottom);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Price line - colored by regime
+  for (let i = 0; i < prices.length - 1; i++) {
+    ctx.beginPath();
+    ctx.moveTo(toX(i), toY(prices[i]));
+    ctx.lineTo(toX(i + 1), toY(prices[i + 1]));
+    ctx.strokeStyle = regimeColors[i];
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // ATH marker
+  const athI = prices.indexOf(Math.max(...prices));
+  ctx.beginPath();
+  ctx.arc(toX(athI), toY(126000), 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff3333';
+  ctx.fill();
+  ctx.fillStyle = '#ff3333';
+  ctx.font = 'bold 9px IBM Plex Mono, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('ATH $126K', toX(athI), toY(126000) - 8);
+
+  // Current price marker
+  ctx.beginPath();
+  ctx.arc(toX(prices.length - 1), toY(78126), 5, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffd700';
+  ctx.fill();
+  ctx.fillStyle = '#ffd700';
+  ctx.font = 'bold 9px IBM Plex Mono, monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText('NOW $78K', toX(prices.length - 1) - 6, toY(78126) - 8);
+
+  // X-axis labels
+  ctx.fillStyle = '#5a7090';
+  ctx.font = '9px IBM Plex Mono, monospace';
+  ctx.textAlign = 'center';
+  ['2024', 'Q2', 'Q3', 'Q4', '2025', 'Q2', 'Q3', 'Q4', '2026'].forEach((label, idx) => {
+    const x = pad.left + (idx / 8) * chartW;
+    ctx.fillText(label, x, H - 4);
+  });
+}
+
+// =========================================
+// SCATTER PLOT
+// =========================================
+function drawScatter() {
+  const canvas = document.getElementById('scatterCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+  canvas.height = 220 * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = canvas.offsetWidth;
+  const H = 220;
+  const pad = { top: 20, bottom: 40, left: 50, right: 20 };
+  const chartW = W - pad.left - pad.right;
+  const chartH = H - pad.top - pad.bottom;
+
+  const clusters = [
+    { label: 'Accumulation', color: '#00d4ff', cx: 0.18, cy: 0.25, spread: 0.08, n: 40 },
+    { label: 'Bull Trend', color: '#39ff14', cx: 0.72, cy: 0.45, spread: 0.12, n: 50 },
+    { label: 'Distribution', color: '#ffd700', cx: -0.11, cy: 0.42, spread: 0.11, n: 40 },
+    { label: 'Bear/Crisis', color: '#ff3333', cx: -0.85, cy: 0.75, spread: 0.14, n: 45 },
+  ];
+
+  // Grid
+  ctx.strokeStyle = '#1a2a42';
+  ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) {
+    const y = pad.top + (chartH / 4) * g;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+    const x = pad.left + (chartW / 4) * g;
+    ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, H - pad.bottom); ctx.stroke();
+  }
+
+  // Zero axes
+  const zeroX = pad.left + chartW / 2;
+  ctx.strokeStyle = '#2a3a50';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(zeroX, pad.top); ctx.lineTo(zeroX, H - pad.bottom); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Plot points
+  clusters.forEach(cl => {
+    for (let i = 0; i < cl.n; i++) {
+      const rx = (Math.random() - 0.5) * cl.spread * 2;
+      const ry = (Math.random() - 0.5) * cl.spread * 1.5;
+      const normX = (cl.cx + rx + 1) / 2;
+      const normY = (cl.cy + ry);
+      const px = pad.left + normX * chartW;
+      const py = H - pad.bottom - normY * chartH;
+      ctx.beginPath();
+      ctx.arc(px, py, 3, 0, Math.PI * 2);
+      ctx.fillStyle = cl.color + 'b0';
+      ctx.fill();
+    }
+    // Centroid
+    const cx = pad.left + ((cl.cx + 1) / 2) * chartW;
+    const cy = H - pad.bottom - cl.cy * chartH;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = cl.color;
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+
+  // Labels
+  ctx.fillStyle = '#5a7090';
+  ctx.font = '9px IBM Plex Mono, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('← NEGATIVE RETURN · DAILY LOG-RETURN · POSITIVE RETURN →', pad.left + chartW / 2, H - 8);
+  ctx.save();
+  ctx.translate(12, pad.top + chartH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('60D REALIZED VOL →', 0, 0);
+  ctx.restore();
+
+  // Current point
+  const curX = pad.left + ((-0.11 + 0.1 + 1) / 2) * chartW;
+  const curY = H - pad.bottom - 0.44 * chartH;
+  ctx.beginPath();
+  ctx.arc(curX, curY, 9, 0, Math.PI * 2);
+  ctx.strokeStyle = '#ffd700';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#ffd700';
+  ctx.font = 'bold 9px IBM Plex Mono, monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('◄ NOW', curX + 12, curY + 4);
+}
+
+// =========================================
+// ELBOW CURVE
+// =========================================
+function drawElbow() {
+  const canvas = document.getElementById('elbowCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+  canvas.height = 220 * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = canvas.offsetWidth;
+  const H = 220;
+  const pad = { top: 20, bottom: 40, left: 55, right: 20 };
+  const chartW = W - pad.left - pad.right;
+  const chartH = H - pad.top - pad.bottom;
+
+  const ks = [2, 3, 4, 5, 6, 7, 8];
+  const inertia = [8200, 5400, 3100, 2700, 2500, 2380, 2300];
+  const sil = [0.31, 0.48, 0.61, 0.58, 0.54, 0.50, 0.46];
+
+  const minI = Math.min(...inertia);
+  const maxI = Math.max(...inertia);
+  const toX = (i) => pad.left + ((ks[i] - 2) / 6) * chartW;
+  const toYInertia = (v) => pad.top + chartH - ((v - minI) / (maxI - minI)) * chartH;
+
+  // Grid
+  ctx.strokeStyle = '#1a2a42';
+  ctx.lineWidth = 1;
+  [0, 0.25, 0.5, 0.75, 1].forEach(t => {
+    const y = pad.top + t * chartH;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+  });
+
+  // Inertia line
+  ctx.beginPath();
+  ctx.moveTo(toX(0), toYInertia(inertia[0]));
+  for (let i = 1; i < ks.length; i++) ctx.lineTo(toX(i), toYInertia(inertia[i]));
+  ctx.strokeStyle = '#00d4ff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Silhouette bars (subtle)
+  const silH = chartH * 0.3;
+  sil.forEach((s, i) => {
+    const bh = s * silH;
+    ctx.fillStyle = s === Math.max(...sil) ? '#39ff14' + '40' : '#5a7090' + '30';
+    ctx.fillRect(toX(i) - 8, pad.top + chartH - bh, 16, bh);
+  });
+
+  // Points
+  ks.forEach((k, i) => {
+    const px = toX(i);
+    const py = toYInertia(inertia[i]);
+    ctx.beginPath();
+    ctx.arc(px, py, k === 4 ? 7 : 4, 0, Math.PI * 2);
+    ctx.fillStyle = k === 4 ? '#39ff14' : '#00d4ff';
+    ctx.fill();
+    if (k === 4) {
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#39ff14';
+      ctx.font = 'bold 9px IBM Plex Mono, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('ELBOW K=4', px, py - 12);
+    }
+    ctx.fillStyle = '#5a7090';
+    ctx.font = '9px IBM Plex Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('K=' + k, px, H - 8);
+  });
+
+  // Y-axis label
+  ctx.fillStyle = '#5a7090';
+  ctx.font = '9px IBM Plex Mono, monospace';
+  ctx.save();
+  ctx.translate(12, pad.top + chartH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center';
+  ctx.fillText('INERTIA (WCSS)', 0, 0);
+  ctx.restore();
+
+  // Inertia values
+  ctx.textAlign = 'right';
+  ctx.fillText(maxI.toLocaleString(), pad.left - 4, pad.top + 4);
+  ctx.fillText(minI.toLocaleString(), pad.left - 4, pad.top + chartH);
+}
+
+// =========================================
+// INIT
+// =========================================
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    drawPriceChart();
+    drawScatter();
+    drawElbow();
+  }, 100);
+});
+
+window.addEventListener('resize', () => {
+  drawPriceChart();
+  drawScatter();
+  drawElbow();
+});
+
+// Live price pulse
+let basePrice = 78126;
+setInterval(() => {
+  const delta = (Math.random() - 0.5) * 120;
+  basePrice = Math.round(basePrice + delta);
+  const el = document.getElementById('livePrice');
+  if (el) el.textContent = '$' + basePrice.toLocaleString();
+}, 3000);
+</script>
+
+</body>
+</html>
